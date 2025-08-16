@@ -14,7 +14,7 @@ AirPlatformer est un petit jeu de plateforme en **HTML/CSS/JS**.
 **Ton but ?**  
 Explorer les différent mondes générés aléatoirement, éviter les ennemis, sauter de plateforme en plateforme et atteindre l’arrivée sans te faire toucher.
 
-⚠️ Chaque monde est unique, et chaque partie différente.partie.  
+⚠️ Chaque monde est unique, et chaque partie différente.    
 🏁 À toi de jouer !
 
 ---

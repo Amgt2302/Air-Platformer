@@ -55,9 +55,6 @@ fastify.get('/controller', (req, res) => {
 fastify.get('/setting', (req, res) => {
     res.type('text/html').send(fs.readFileSync('./public/setting.html'));
 });
-fastify.get('/multi', (req, res) => {
-    res.type('text/html').send(fs.readFileSync('./public/multi.html'));
-});
 
 fastify.listen({ port: 3000 }, () => {
     console.log('Server on http://localhost:3000');

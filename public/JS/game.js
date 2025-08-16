@@ -76,6 +76,8 @@ function CheckPlayerCollisions() {
                     break;
 
                 case plat.classList.contains('platform-transition'):
+                    jumpCount = 0;
+
                     if (CheckPoint !== plat) {
                         checkpointX = playerX;
                         checkpointY = playerY;
@@ -100,8 +102,10 @@ function CheckPlayerCollisions() {
                         jumpCount = 0;
                     }
                     break;
+                    jumpCount = onGround ? jumpCount + 1 : 0; //Detect jump & count
 
                 default:
+                    jumpCount = 0;
                     break;
             }
         }
@@ -166,8 +170,6 @@ function stopFallTimer() {
     if (fallTimer > 0) {
         fallTimer = 0;
         //console.log("On the floor !");
-        jumpCount = onGround ? jumpCount + 1 : 0; //Detect jump & count
-        //console.log(`nb sauts : ${jumpCount}`);
     }
 }
 
@@ -189,7 +191,7 @@ function spawnEnemies(nbEnemies) {
     enemies.forEach(e => e.remove());
     enemies = [];
 
-    const minPlatIndex = 3; // ignore les 2 premières plateformes
+    const minPlatIndex = 3; // ignore les X premières plateformes
     const platformsAvailable = platforms.slice(minPlatIndex, platforms.length - 1);
 
     for (let i = platformsAvailable.length - 1; i > 0; i--) {
@@ -331,7 +333,7 @@ function generatePlatforms(options) { //HELP ME!! 1 fucking day to create this f
     endPlatform.className = 'platform-End';
     endPlatform.style.cssText = `
     left: ${currentX}px;
-    top: ${getLayerY(totalLayers - 1) - 20}px; /* position légèrement au-dessus du dernier layer */`;
+    top: ${getLayerY(totalLayers - 1) - 20}px;`;
     platforms.push(endPlatform);
     world.appendChild(endPlatform);
 }
@@ -423,10 +425,10 @@ function Start(worldType) {
     playerX = 50;
     playerY = 600;
     generatePlatforms({
-        count: 2,
+        count: 30,
         worldType: worldType //savedWorldType
     });
-    spawnEnemies(5);
+    spawnEnemies(25);
 }
 
 Start();
