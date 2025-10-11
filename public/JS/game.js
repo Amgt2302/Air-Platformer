@@ -25,15 +25,19 @@ const gravity = 1;
 let nbEnemies = 10;
 let enemies = [];
 
-//Other
+//Game
 let gameLoop = true;
 let cameraX = 0, cameraY = 0;
 let platforms = [];
 
+//candies + score
+let candies = [];
+let score = 0;
+
 const world = document.getElementById('world');
 
 
-/* ----- FUNCTIONS Player and Enemies----- */
+/* ----- FUNCTIONS Player, Enemies and Candies ----- */
 
 //Jump & Gravity for player
 function Physics() {
@@ -42,7 +46,6 @@ function Physics() {
 }
 
 // Check collision & change Player position
-
 function CheckPlayerCollisions() {
     onGround = false;
 
@@ -76,8 +79,6 @@ function CheckPlayerCollisions() {
                     break;
 
                 case plat.classList.contains('platform-transition'):
-                    jumpCount = 0;
-
                     if (CheckPoint !== plat) {
                         checkpointX = playerX;
                         checkpointY = playerY;
@@ -92,20 +93,7 @@ function CheckPlayerCollisions() {
                     //console.log(`🧊 Slide...`);
                 break;
 
-                case plat.classList.contains('platform-rock'):
-                    platRemove = plat;
-
-                    if (jumpCount >= 2) {
-                        platRemove.remove();
-                        //console.log(`Remove : ${platRemove}`);
-                        platRemove = null;
-                        jumpCount = 0;
-                    }
-                    break;
-                    jumpCount = onGround ? jumpCount + 1 : 0; //Detect jump & count
-
                 default:
-                    jumpCount = 0;
                     break;
             }
         }
@@ -114,42 +102,68 @@ function CheckPlayerCollisions() {
 
 //Check collision with Enemies
 function checkEnemyCollisions() {
-    const PLAYER_W = 40;
-    const PLAYER_H = 40;
+    const PLAYER_W = player.offsetWidth;
+    const PLAYER_H = player.offsetHeight;
 
     for (let enemy of enemies) {
-        const enemyLeft = parseInt(enemy.style.left);
-        const enemyTop = parseInt(enemy.style.top);
-        const enemyWidth = enemy.offsetWidth;
-        const enemyHeight = enemy.offsetHeight;
+        const enemyRect = enemy.getBoundingClientRect();
+        const playerRect = player.getBoundingClientRect();
 
-        const VerticalTouch = (playerX + PLAYER_W > enemyLeft) && (playerX < enemyLeft + enemyWidth);
-        const touchingTop = (playerY + PLAYER_H >= enemyTop) && (playerY + PLAYER_H <= enemyTop + enemyHeight / 2);
-        const falling = velocityY > 0;
+        // Collision rectangle simple
+        const isColliding =
+            playerRect.left < enemyRect.right &&
+            playerRect.right > enemyRect.left &&
+            playerRect.top < enemyRect.bottom &&
+            playerRect.bottom > enemyRect.top;
 
-        if (VerticalTouch && touchingTop && falling) {
-            enemy.remove();
-            enemies = enemies.filter(e => e !== enemy);
-            velocityY = -10;
-            continue;
-        }
-
-        const Touch =
-            (playerX < enemyLeft + enemyWidth) &&
-            (playerX + PLAYER_W > enemyLeft) &&
-            (playerY < enemyTop + enemyHeight) &&
-            (playerY + PLAYER_H > enemyTop);
-
-        if (Touch && !(VerticalTouch && touchingTop && falling)) {
-            //console.log("Kill by Monster !");
-            playerX = checkpointX || 50;
-            playerY = checkpointY || 600;
-            velocityY = 0;
-            isJumping = false;
-            break;
+        if (isColliding) {
+            if (velocityY > 0 && (playerRect.bottom - enemyRect.top) < (enemyRect.height / 2)) {
+                // Joueur tombe sur l'ennemi -> détruit l'ennemi
+                enemy.remove();
+                enemies = enemies.filter(e => e !== enemy);
+                velocityY = -10;
+            } else {
+                // Joueur touché sur le côté -> reset position
+                playerX = checkpointX || 50;
+                playerY = checkpointY || 600;
+                velocityY = 0;
+                isJumping = false;
+            }
         }
     }
 }
+
+
+//Check collision with candies
+function checkCandyCollisions() {
+    const playerRect = player.getBoundingClientRect();
+
+    for (let candy of candies) {
+        if (candy.collected) continue;
+
+        const candyRect = candy.element.getBoundingClientRect();
+
+        // Collision rectangle ↔ rectangle
+        const isColliding =
+            playerRect.left < candyRect.right &&
+            playerRect.right > candyRect.left &&
+            playerRect.top < candyRect.bottom &&
+            playerRect.bottom > candyRect.top;
+
+        if (isColliding) {
+            candy.collected = true;
+
+            // Supprime le div du DOM
+            candy.element.remove();
+
+            // Ajoute le score
+            score += candy.score;
+            updateScoreDisplay();
+        }
+    }
+}
+
+
 
 //Infinity fall
 let fallTimer = 0;
@@ -177,6 +191,7 @@ function Fall() {
     (!onGround && velocityY > 0) ? startFallTimer() : stopFallTimer();
 }
 
+
 //Camera follow Player
 function Camera() {
     const screenCenterX = window.innerWidth / 2;
@@ -185,6 +200,7 @@ function Camera() {
     cameraY = playerY - screenCenterY;
     world.style.transform = `translate(${-cameraX}px, ${-cameraY}px)`;
 }
+
 
 //Spawn Enemies
 function spawnEnemies(nbEnemies) {
@@ -223,6 +239,55 @@ function spawnEnemies(nbEnemies) {
     }
 }
 
+//spawn candies
+function spawnCandies(nbCandies) {
+    candies.forEach(c => c.element.remove());
+    candies = [];
+
+    const minPlatIndex = 3;
+    const platformsAvailable = platforms.slice(minPlatIndex, platforms.length - 1);
+
+    for (let i = platformsAvailable.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [platformsAvailable[i], platformsAvailable[j]] = [platformsAvailable[j], platformsAvailable[i]];
+    }
+
+    //Create candy
+    const candyTypes = [
+        {emoji: '🍬', score: 5},   // Classique
+        {emoji: '🍭', score: 10},   // Bonus
+        {emoji: '🍫', score: 30}    // Rare
+    ];
+
+    for (let i = 0; i < Math.min(nbCandies, platformsAvailable.length); i++) {
+        const plat = platformsAvailable[i];
+        const px = parseInt(plat.style.left);
+        const py = parseInt(plat.style.top);
+
+        const type = candyTypes[Math.floor(Math.random() * candyTypes.length)];
+
+        const candyDiv = document.createElement('div');
+        candyDiv.className = 'candy';
+        candyDiv.textContent = type.emoji;
+        candyDiv.style.position = 'absolute';
+        candyDiv.style.left = `${px + 40}px`;
+        candyDiv.style.top = `${py - 30}px`;  //(+5 par rapport a fontsize & width)
+        candyDiv.style.fontSize = '25px';
+        candyDiv.style.zIndex = '5';
+
+        candies.push({
+            element: candyDiv,
+            x: px + 40,
+            y: py - 30,
+            collected: false,
+            score: type.score,
+            type: type.emoji
+        });
+
+        world.appendChild(candyDiv);
+    }
+    //console.log(`🍭 ${candies.length} bonbons créés`);
+}
 
 
 //Update Enemies movement
@@ -255,6 +320,11 @@ function renderPlayer() {
     player.style.top = `${playerY}px`;
 }
 
+//update Score
+function updateScoreDisplay() {
+    document.getElementById("score").textContent = `🍬 Score : ${score}`;
+    document.getElementById("Mscore").textContent = `🍬 Score : ${score} 🏆`;
+}
 
 
 /* ----- FUNCTIONS PLATEFORMER ----- */
@@ -347,7 +417,8 @@ function game() {
     renderPlayer();
 
     updateEnemies();
-    checkEnemyCollisions()
+    checkEnemyCollisions();
+    checkCandyCollisions();
 
     if (gameLoop) { requestAnimationFrame(game); }
 }
@@ -409,11 +480,17 @@ function toggleHitboxes(enabled = true) {
         enemies.forEach(enemy => {
             enemy.style.outline = '2px solid red';
         });
+        candies.forEach(candy => {
+            if (candy.element) candy.element.style.outline = '2px solid yellow';
+        });
     } else {
         player.style.outline = 'none';
 
         enemies.forEach(enemy => {
             enemy.style.outline = 'none';
+        });
+        candies.forEach(candy => {
+            if (candy.element) candy.element.style.outline = 'none';
         });
     }
 }
@@ -425,10 +502,11 @@ function Start(worldType) {
     playerX = 50;
     playerY = 600;
     generatePlatforms({
-        count: 30,
-        worldType: worldType //savedWorldType
+        count: 10,
+        worldType: worldType
     });
-    spawnEnemies(25);
+    spawnEnemies(5);
+    spawnCandies(15);
 }
 
 Start();
@@ -436,4 +514,4 @@ game();
 
 
 //Debug Time let's GOOOO !!
-toggleHitboxes(false);
+toggleHitboxes(true);
